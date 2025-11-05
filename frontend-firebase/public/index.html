@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-M">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Buscador de Supersticiones</title>
+    <style>
+        /* --- Estilos CSS --- */
+        body { 
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; 
+            margin: 0; 
+            padding: 20px; 
+            background-color: #f4f7f6; 
+            color: #333;
+        }
+        h1 { 
+            color: #004a9e; /* Un azul más oscuro */
+            text-align: center;
+        }
+        .container { 
+            max-width: 900px; 
+            margin: 0 auto; 
+        }
+        .controls { 
+            display: flex; 
+            gap: 10px; 
+            margin-bottom: 15px; 
+            flex-wrap: wrap; 
+        }
+        input[type="text"] { 
+            flex-grow: 1; /* Ocupa el espacio disponible */
+            padding: 10px; 
+            border: 1px solid #ccc; 
+            border-radius: 5px; 
+            font-size: 16px;
+        }
+        button { 
+            padding: 10px 15px; 
+            background-color: #0078d4; /* Azul de Azure */
+            color: white; 
+            border: none; 
+            border-radius: 5px; 
+            cursor: pointer; 
+            font-size: 16px;
+            transition: background-color 0.2s;
+        }
+        button:hover { 
+            background-color: #005a9e; 
+        }
+        #results-container { 
+            display: grid; 
+            /* Crea columnas automáticas de al menos 280px */
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); 
+            gap: 15px; 
+        }
+        .card { 
+            background-color: #fff; 
+            border: 1px solid #e0e0e0; 
+            border-radius: 8px; 
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05); 
+            padding: 15px; 
+        }
+        .card h3 { 
+            margin-top: 0; 
+            color: #0078d4; 
+        }
+        .card p { 
+            margin: 5px 0; 
+            font-size: 0.9em;
+        }
+        .card strong { 
+            color: #555; 
+        }
+        .card small {
+            color: #999;
+            word-break: break-all; /* Para que el ID no se desborde */
+        }
+        #loading { 
+            display: none; /* Oculto por defecto */
+            font-size: 1.2em;
+            text-align: center;
+            margin: 20px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1>Buscador de Supersticiones Culturales</h1>
+        
+        <div class="controls">
+            <input type="text" id="search-country" placeholder="Buscar por País (ej. China, Egypt)...">
+            <button id="btn-search-country">Buscar por País</button>
+        </div>
+        <div class="controls">
+            <input type="text" id="search-id" placeholder="Buscar por ID Único...">
+            <button id="btn-search-id">Buscar por ID</button>
+        </div>
+        <div class="controls">
+            <button id="btn-get-all">Obtener Todas (Límite 100)</button>
+        </div>
+
+        <div id="loading">Cargando...</div>
+        <div id="results-container"></div>
+    </div>
+
+    <script>
+        // --- Lógica JavaScript ---
+
+        // -----------------------------------------------------------------
+        // ¡Esta es la URL de tu API de Azure que desplegaste!
+        // -----------------------------------------------------------------
+        const API_BASE_URL = "https://poli-doceker-final-c7bcdydmfsahd0hw.westus3-01.azurewebsites.net/api/superstitions";
+        // -----------------------------------------------------------------
+
+        // Referencias a los elementos del HTML
+        const resultsContainer = document.getElementById('results-container');
+        const loadingIndicator = document.getElementById('loading');
+        
+        const searchCountryInput = document.getElementById('search-country');
+        const searchIdInput = document.getElementById('search-id');
+
+        // --- Eventos de los Botones ---
+        document.getElementById('btn-search-country').addEventListener('click', () => {
+            const country = searchCountryInput.value.trim();
+            if (country) {
+                // Pasa el país como un parámetro de consulta (query param)
+                fetchData(`${API_BASE_URL}?country=${encodeURIComponent(country)}`);
+            }
+        });
+
+        document.getElementById('btn-search-id').addEventListener('click', () => {
+            const id = searchIdInput.value.trim();
+            if (id) {
+                // Pasa el ID como un parámetro de consulta
+                fetchData(`${API_BASE_URL}?id=${encodeURIComponent(id)}`);
+            }
+        });
+
+        document.getElementById('btn-get-all').addEventListener('click', () => {
+            // Llama a la URL base sin parámetros
+            fetchData(API_BASE_URL);
+        });
+
+        // --- Función Principal para obtener datos (Fetch) ---
+        async function fetchData(url) {
+            showLoading(true);
+            resultsContainer.innerHTML = ''; // Limpia resultados anteriores
+            
+            try {
+                const response = await fetch(url);
+                
+                // Si la respuesta no es 2xx (ej. 404 No Encontrado, 500 Error)
+                if (!response.ok) {
+                    const error = await response.json();
+                    throw new Error(error.error || `Error ${response.status}`);
+                }
+                
+                const data = await response.json();
+                
+                // IMPORTANTE:
+                // La búsqueda por ID devuelve un solo objeto, pero las otras
+                // búsquedas devuelven un array [].
+                // Esta línea unifica ambos casos en un array.
+                const dataArray = Array.isArray(data) ? data : [data];
+                
+                renderData(dataArray);
+
+            } catch (error) {
+                resultsContainer.innerHTML = `<p style="color: red; text-align: center;">Error: ${error.message}</p>`;
+            } finally {
+                // Esto se ejecuta siempre, haya éxito o error
+                showLoading(false);
+            }
+        }
+
+        // --- Función para "pintar" los datos en el HTML ---
+        function renderData(dataArray) {
+            if (dataArray.length === 0) {
+                resultsContainer.innerHTML = '<p style="text-align: center;">No se encontraron resultados.</p>';
+                return;
+            }
+
+            // Crear una tarjeta por cada resultado
+            dataArray.forEach(item => {
+                const card = document.createElement('div');
+                card.className = 'card'; // Aplica la clase CSS ".card"
+                
+                // Usamos "|| 'N/A'" para manejar datos vacíos
+                card.innerHTML = `
+                    <h3>${item.Superstition || 'N/A'}</h3>
+                    <p><strong>País:</strong> ${item.Country || 'N/A'}</p>
+                    <p><strong>Categoría:</strong> ${item.Category || 'N/A'}</p>
+                    <p><strong>Origen:</strong> ${item.Origin || 'N/A'}</p>
+                    <p><strong>Fuerza:</strong> ${item.Belief_Strength || 'N/A'}</p>
+                    <p><strong>Seguidores:</strong> ${item.Followers_Count || 0}</p>
+                    <hr>
+                    <p><strong>ID:</strong> <small>${item.unique_id || 'N/A'}</small></p>
+                `;
+                resultsContainer.appendChild(card);
+            });
+        }
+        
+        // --- Función simple para mostrar/ocultar el "Cargando..." ---
+        function showLoading(isLoading) {
+            loadingIndicator.style.display = isLoading ? 'block' : 'none';
+        }
+
+    </script>
+</body>
+</html>

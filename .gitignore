@@ -1,0 +1,19 @@
+# Archivos de credenciales ¡MUY IMPORTANTE!
+firebase-service-account.json
+
+# Archivos CSV (datasets)
+*.csv
+
+# Archivos de configuración local de Azure
+local.settings.json
+
+# Carpetas de caché de Python
+__pycache__/
+*.pyc
+
+# Carpetas de editor (VS Code)
+.vscode/
+
+# Archivos de entorno de Python
+/venv/
+/.env
